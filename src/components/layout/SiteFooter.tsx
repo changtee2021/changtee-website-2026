@@ -10,13 +10,16 @@ import { CookieSettingsButton } from "@/components/legal/CookieSettingsButton";
 import { BrochureLink } from "@/components/catalog/BrochureLink";
 import { LanguageToggle } from "@/components/layout/LanguageToggle";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { usePathname } from "next/navigation";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { useTx } from "@/lib/i18n/use-tx";
 
 export function SiteFooter() {
+  const pathname = usePathname();
   const year = new Date().getFullYear();
   const { t, locale } = useI18n();
   const { tx } = useTx();
+  if (pathname.includes("/try-on")) return null;
   const mapsSrc =
     locale === "en"
       ? siteConfig.mapsEmbedUrl.replace("hl=th", "hl=en")

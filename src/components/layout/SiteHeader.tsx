@@ -107,6 +107,7 @@ const FULL_BLEED_HERO_PATHS = new Set([
 
 export function SiteHeader() {
   const pathname = usePathname();
+  if (pathname.includes("/try-on")) return null;
   return <SiteHeaderBar key={pathname} pathname={pathname} />;
 }
 

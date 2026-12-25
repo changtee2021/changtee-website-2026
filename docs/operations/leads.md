@@ -2,7 +2,7 @@
 
 ## Flow / ขั้นตอน
 
-1. A visitor submits the quote, estimate, contact, or FAB form.
+1. A visitor submits the quote, estimate, contact, or FAB form. The try-on page (`/try-on`) is built and posts to the same lead API, including the room photo when one was chosen. The page and try-on posts stay closed until `TRY_ON_ENABLED=true`. It never shows prices. Try-on leads stay in website admin until a later ERP handoff is opened.
 2. The browser sends a validated request to `POST /api/leads`.
 3. The server stores the lead in `changtee_web.leads` and records its initial event.
 4. When configured, the server sends email or LINE notifications.
