@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
-import { quoteLeadSchema, leadSchema } from "@/lib/validations/lead";
+import { quoteLeadSchema, leadSchema, tryOnLeadSchema } from "@/lib/validations/lead";
+import { isTryOnEnabled } from "@/lib/try-on/flag";
 import { createLead } from "@/lib/leads/store";
 import { sendQuoteEmails } from "@/lib/email/mailer";
 import type { QuoteLead } from "@/lib/leads/types";
@@ -103,6 +104,75 @@ export async function POST(request: Request) {
 
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
+      if (form.get("tryOn") === "true" || form.get("tryOn") === "on") {
+        if (!isTryOnEnabled()) {
+          return NextResponse.json({ error: "ไม่พบหน้านี้" }, { status: 404 });
+        }
+        const turnstile = await verifyTurnstileToken(
+          String(form.get("turnstileToken") || ""),
+          ip,
+        );
+        if (!turnstile.ok) {
+          return NextResponse.json({ error: turnstile.error }, { status: 400 });
+        }
+        const parsed = tryOnLeadSchema.safeParse({
+          source: "contact",
+          tryOn: true,
+          fullName: String(form.get("fullName") || ""),
+          phone: String(form.get("phone") || ""),
+          lineId: String(form.get("lineId") || ""),
+          email: String(form.get("email") || ""),
+          message: String(form.get("message") || ""),
+          productInterest: String(form.get("productInterest") || "ลองม่าน"),
+          inquiryType: String(form.get("inquiryType") || "ลองม่าน"),
+          pdpaAccepted: form.get("pdpaAccepted") === "on" || form.get("pdpaAccepted") === "true",
+          turnstileToken: String(form.get("turnstileToken") || "") || undefined,
+        });
+        if (!parsed.success) {
+          return NextResponse.json(
+            { error: parsed.error.issues[0]?.message || "ข้อมูลไม่ครบ" },
+            { status: 400 },
+          );
+        }
+        const siteFile = form.get("siteImage");
+        const upload =
+          siteFile instanceof File && siteFile.size > 0
+            ? await saveUpload(siteFile)
+            : { name: null as string | null, url: null as string | null };
+        const data = parsed.data;
+        const noteParts = [
+          data.inquiryType ? `เรื่องที่ติดต่อ: ${data.inquiryType}` : null,
+          data.message || null,
+        ].filter(Boolean);
+        const lead = await createLead({
+          source: "contact",
+          contactName: data.fullName,
+          phone: data.phone,
+          contactType: "ไม่ระบุ",
+          installAddress: "-",
+          email: data.email || "",
+          productType: data.productInterest || "ลองม่าน",
+          referralSource: "เว็บไซต์",
+          note: noteParts.length ? noteParts.join("\n\n") : null,
+          lineId: data.lineId || null,
+          estimatePayload: null,
+          jobTitle: null,
+          businessName: null,
+          billingAddress: null,
+          taxId: null,
+          requestedSize: null,
+          siteImageName: upload.name,
+          siteImageUrl: upload.url,
+          callbackDate: null,
+        });
+        const line = await pushLineCard(leadLineCard(lead));
+        return NextResponse.json({
+          ok: true,
+          id: lead.id,
+          quoteNo: lead.quoteNo ?? null,
+          notify: [{ channel: "line", ...line }],
+        });
+      }
       const turnstile = await verifyTurnstileToken(
         String(form.get("turnstileToken") || ""),
         ip,
@@ -234,6 +304,51 @@ export async function POST(request: Request) {
     );
     if (!turnstile.ok) {
       return NextResponse.json({ error: turnstile.error }, { status: 400 });
+    }
+    if (body?.tryOn === true) {
+      if (!isTryOnEnabled()) {
+        return NextResponse.json({ error: "ไม่พบหน้านี้" }, { status: 404 });
+      }
+      const parsedTryOn = tryOnLeadSchema.safeParse(body);
+      if (!parsedTryOn.success) {
+        return NextResponse.json(
+          { error: parsedTryOn.error.issues[0]?.message || "ข้อมูลไม่ครบ" },
+          { status: 400 },
+        );
+      }
+      const data = parsedTryOn.data;
+      const noteParts = [
+        data.inquiryType ? `เรื่องที่ติดต่อ: ${data.inquiryType}` : null,
+        data.message || null,
+      ].filter(Boolean);
+      const lead = await createLead({
+        source: "contact",
+        contactName: data.fullName,
+        phone: data.phone,
+        contactType: "ไม่ระบุ",
+        installAddress: "-",
+        email: data.email || "",
+        productType: data.productInterest || "ลองม่าน",
+        referralSource: "เว็บไซต์",
+        note: noteParts.length ? noteParts.join("\n\n") : null,
+        lineId: data.lineId || null,
+        estimatePayload: null,
+        jobTitle: null,
+        businessName: null,
+        billingAddress: null,
+        taxId: null,
+        requestedSize: null,
+        siteImageName: null,
+        siteImageUrl: null,
+        callbackDate: null,
+      });
+      const line = await pushLineCard(leadLineCard(lead));
+      return NextResponse.json({
+        ok: true,
+        id: lead.id,
+        quoteNo: lead.quoteNo ?? null,
+        notify: [{ channel: "line", ...line }],
+      });
     }
     const parsed = leadSchema.safeParse(body);
     if (!parsed.success) {

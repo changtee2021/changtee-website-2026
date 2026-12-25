@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { LocaleLink as Link } from "@/components/i18n/LocaleLink";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, Copy, FileText, MessageCircle, Phone, X } from "lucide-react";
@@ -130,6 +131,7 @@ function PhoneList({
 }
 
 export function FloatingActions() {
+  const pathname = usePathname();
   const { t, locale } = useI18n();
   const chatChannels = localeContactChannels(locale);
   const [open, setOpen] = useState(false);
@@ -151,6 +153,8 @@ export function FloatingActions() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, phonesOpen]);
+
+  if (pathname.includes("/try-on")) return null;
 
   const item = {
     hidden: reduced

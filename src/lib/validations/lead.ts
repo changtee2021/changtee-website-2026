@@ -101,3 +101,36 @@ export const leadSchema = z
   });
 
 export type LeadInput = z.infer<typeof leadSchema>;
+
+/** Closed try-on form: phone is enough; LINE and email stay optional. */
+export const tryOnLeadSchema = z
+  .object({
+    source: z.literal("contact").default("contact"),
+    tryOn: z.literal(true),
+    fullName: z.string().trim().min(2, "กรุณากรอกชื่อ").max(120),
+    phone: z
+      .string()
+      .trim()
+      .min(9, "กรุณากรอกเบอร์โทร")
+      .max(20)
+      .regex(/^[0-9+\-\s()]+$/, "รูปแบบเบอร์ไม่ถูกต้อง"),
+    lineId: z.string().trim().max(80).optional().or(z.literal("")),
+    email: z
+      .string()
+      .trim()
+      .email("อีเมลไม่ถูกต้อง")
+      .optional()
+      .or(z.literal("")),
+    message: z.string().trim().max(2000).optional().or(z.literal("")),
+    productInterest: z.string().trim().max(200).optional().or(z.literal("")),
+    inquiryType: z.string().trim().max(200).optional().or(z.literal("")),
+    pdpaAccepted: z.boolean(),
+    marketingOptIn: z.boolean().optional().default(false),
+    turnstileToken: z.string().optional(),
+  })
+  .refine((data) => data.pdpaAccepted === true, {
+    message: "กรุณายอมรับนโยบายความเป็นส่วนตัว",
+    path: ["pdpaAccepted"],
+  });
+
+export type TryOnLeadInput = z.infer<typeof tryOnLeadSchema>;
