@@ -94,6 +94,8 @@ export function crmHandoffPayload(lead: QuoteLead) {
     businessName: lead.businessName ?? "",
     jobTitle: lead.jobTitle ?? "",
     installAddress: lead.installAddress === "-" ? "" : lead.installAddress,
+    billingAddress: lead.billingAddress ?? "",
+    taxId: lead.taxId ?? "",
     productType: lead.productType,
     requestedSize: lead.requestedSize ?? "",
     callbackDate: lead.callbackDate ?? "",
