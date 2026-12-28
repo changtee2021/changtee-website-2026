@@ -313,6 +313,13 @@ export const LEAD_SALES_PICKERS = ["โจ้", "หนุ่ม", "ตุ่น
 
 export const LEAD_CLAIM_ACTION = "claim";
 
+const CRM_INBOX_HINT = "ลีดนี้อยู่ใน CRM ช่างตี๋แล้ว จัดการต่อใน CRM";
+
+/** Reply when someone taps a name on a lead that sales handle in the Changtee CRM. */
+export function crmManagedLeadLineText() {
+  return CRM_INBOX_HINT;
+}
+
 /** Short staff card. Skips billing address and tax id — those stay in email and admin. */
 export function leadLineCard(lead: {
   id: string;
@@ -329,13 +336,16 @@ export function leadLineCard(lead: {
   note?: string | null;
   createdAt?: string | null;
   badge?: string;
+  /** Set when sales handle this lead in the Changtee CRM; name buttons stay for visibility only. */
+  crm?: { soNumber?: string | null };
 }): LineCard {
   const title = LEAD_SOURCE_LABELS[lead.source] || lead.source;
   const note = lead.note?.replace(/\s+/g, " ").trim();
   const installAddress = lead.installAddress?.replace(/\s+/g, " ").trim();
   const when = bangkokParts(lead.createdAt || new Date().toISOString());
+  const number = lead.crm ? lead.crm.soNumber || "รอเลข SO" : (lead.quoteNo ?? "");
   const fields: LineCardField[] = [
-    { label: "เลขที่", value: lead.quoteNo ?? "" },
+    { label: "เลขที่", value: number },
     { label: "วันที่", value: when.dateText },
     { label: "เวลา", value: when.timeText },
     {
@@ -358,7 +368,7 @@ export function leadLineCard(lead: {
     fields,
     call: lead.phone,
     pickers: {
-      prompt: "ใครรับงานนี้? กดชื่อเพื่อรับงาน",
+      prompt: lead.crm ? CRM_INBOX_HINT : "ใครรับงานนี้? กดชื่อเพื่อรับงาน",
       options: LEAD_SALES_PICKERS.map((name) => {
         const data = new URLSearchParams({
           action: LEAD_CLAIM_ACTION,

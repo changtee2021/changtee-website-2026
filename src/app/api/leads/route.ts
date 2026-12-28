@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { quoteLeadSchema, leadSchema, tryOnLeadSchema } from "@/lib/validations/lead";
@@ -22,8 +22,16 @@ import {
 import { formFlagTrue } from "@/lib/marketing/consent";
 import { subscribeIfOptedIn } from "@/lib/marketing/store";
 import { leadLineCard, pushLineCard } from "@/lib/outbound/line";
+import {
+  deliverCrmMedia,
+  handOffLeadToCrm,
+  isCrmManagedLead,
+  retryFailedCrmHandoffs,
+} from "@/lib/crm/handoff";
 
 export const runtime = "nodejs";
+/** Site files are copied to the ERP inside after(); unsent files wait for the retry. */
+export const maxDuration = 180;
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const ALLOWED_UPLOAD_TYPES: Record<string, ".jpg" | ".png" | ".webp"> = {
@@ -290,7 +298,22 @@ export async function POST(request: Request) {
         ];
       }
 
-      const line = await pushLineCard(leadLineCard(lead));
+      const crm = await handOffLeadToCrm(lead);
+      const crmManaged = isCrmManagedLead(lead.source);
+      if (crmManaged) {
+        notify.push({ channel: "crm", ok: crm.ok });
+        after(async () => {
+          if (crm.ok) await deliverCrmMedia(lead.id, 45_000);
+          await retryFailedCrmHandoffs(5, 10_000);
+        });
+      }
+
+      const line = await pushLineCard(
+        leadLineCard({
+          ...lead,
+          crm: crmManaged ? { soNumber: crm.ok ? crm.soNumber : null } : undefined,
+        }),
+      );
       notify.push({ channel: "line", ...line });
 
       return NextResponse.json({ ok: true, id: lead.id, quoteNo: lead.quoteNo ?? null, notify });
