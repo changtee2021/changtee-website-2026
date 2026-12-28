@@ -192,6 +192,28 @@ export async function updateLeadStatus(
   return all[idx];
 }
 
+/** Source and running number only, to decide how a LINE name tap is handled. */
+export async function getLeadClaimTarget(
+  id: string,
+): Promise<{ source: QuoteLead["source"]; quoteNo: string | null } | null> {
+  const { createServiceSupabase } = await import("@/lib/supabase/server");
+  const supabase = createServiceSupabase();
+  const { data, error } = await supabase
+    .from("leads")
+    .select("source, quote_no")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    console.error("getLeadClaimTarget", error.message, error.code);
+    return null;
+  }
+  if (!data) return null;
+  return {
+    source: data.source as QuoteLead["source"],
+    quoteNo: (data.quote_no as string | null) ?? null,
+  };
+}
+
 export type LeadLineClaim = {
   lead: QuoteLead;
   claimedBy: string;

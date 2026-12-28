@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
-import { claimLeadFromLine } from "@/lib/leads/store";
+import { isCrmHandoffEnabled, isCrmHandoffSource } from "@/lib/crm/handoff";
+import { claimLeadFromLine, getLeadClaimTarget } from "@/lib/leads/store";
 import {
   LEAD_CLAIM_ACTION,
   LEAD_SALES_PICKERS,
   alreadyClaimedLineText,
   claimedLeadLineCard,
+  crmManagedLeadLineText,
   lineCardMessage,
   replyLineMessages,
 } from "@/lib/outbound/line";
@@ -63,6 +65,15 @@ async function handleClaim(event: LineWebhookEvent) {
   }
 
   if (!UUID_RE.test(leadId)) return;
+  if (isCrmHandoffEnabled()) {
+    const target = await getLeadClaimTarget(leadId);
+    if (target && isCrmHandoffSource(target.source)) {
+      await replyLineMessages(replyToken, [
+        { type: "text", text: crmManagedLeadLineText() },
+      ]);
+      return;
+    }
+  }
   const claim = await claimLeadFromLine(
     leadId,
     claimedBy,
