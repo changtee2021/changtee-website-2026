@@ -73,7 +73,7 @@ function noteWithAttachments(lead: QuoteLead) {
   const parts = [lead.note?.trim() || null];
   if (files > copied) {
     parts.push(
-      `à¹à¸™à¸šà¸£à¸¹à¸›/à¸„à¸¥à¸´à¸›à¸«à¸™à¹‰à¸²à¸‡à¸²à¸™ ${files} à¹„à¸Ÿà¸¥à¹Œ à¸šà¸²à¸‡à¹„à¸Ÿà¸¥à¹Œà¸”à¸¹à¹„à¸”à¹‰à¹€à¸‰à¸žà¸²à¸°à¹ƒà¸™à¸«à¸¥à¸±à¸‡à¸šà¹‰à¸²à¸™à¹€à¸§à¹‡à¸š`,
+      `แนบรูป/คลิปหน้างาน ${files} ไฟล์ บางไฟล์ดูได้เฉพาะในหลังบ้านเว็บ`,
     );
   }
   return parts.filter(Boolean).join("\n\n");
@@ -177,7 +177,7 @@ async function recordHandoffEvent(
     lead_id: lead.id,
     from_status: lead.status,
     to_status: lead.status,
-    note: soNumber ? `à¸ªà¹ˆà¸‡à¹€à¸‚à¹‰à¸² CRM à¹à¸¥à¹‰à¸§ ${soNumber}` : "à¸ªà¹ˆà¸‡à¹€à¸‚à¹‰à¸² CRM à¹à¸¥à¹‰à¸§",
+    note: soNumber ? `ส่งเข้า CRM แล้ว ${soNumber}` : "ส่งเข้า CRM แล้ว",
   });
 }
 
